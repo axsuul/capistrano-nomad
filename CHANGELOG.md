@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [0.16.5]
+
+- Plan jobs in their registered namespace so `upload_plan` previews a namespaced job against itself instead of a same-named job in the default namespace
+
 ## [0.16.4]
 
 - Request raw JSON when inspecting periodic jobs so the force task reads the deployed periodic configuration

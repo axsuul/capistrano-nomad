@@ -546,8 +546,13 @@ end
 
 # Plan each job with every configured variable file before the uploaded job path
 def capistrano_nomad_plan_jobs(names, **options)
+  capistrano_nomad_ensure_options!(options)
+
   names.each do |name|
     args = [
+      {
+        namespace: options[:namespace],
+      },
       *capistrano_nomad_build_job_var_file_options(name, **options),
       capistrano_nomad_build_release_job_path(name, **options),
     ]

@@ -60,7 +60,9 @@ class UploadPlanTest < Minitest::Test
           exit "$NOMAD_TEST_EXIT"
         fi
         [ "$1" = plan ] || exit 99
-        cat "$2"
+        printf '%s\n' "$*" >> #{root}/commands
+        for argument do job_path="$argument"; done
+        cat "$job_path"
         case "$NOMAD_TEST_EXIT" in
           0|1) echo 'Scheduler dry-run: accepted';;
           *) echo 'Error determining plan results' >&2;;
@@ -72,6 +74,7 @@ class UploadPlanTest < Minitest::Test
       [0, 1, 255, 2].each do |exit_code|
         job = exit_code < 2 ? 'job "example" {}' : 'job "example" {'
         File.write("#{root}/nomad/jobs/example.hcl", job)
+        File.write("#{root}/commands", "")
         output, status = Open3.capture2e(
           { "NOMAD_TEST_EXIT" => exit_code.to_s, "PATH" => "#{root}/bin:#{ENV.fetch("PATH")}" },
           "bundle", "exec", "cap", "test", "nomad:example:upload_plan",
@@ -79,6 +82,7 @@ class UploadPlanTest < Minitest::Test
         )
 
         assert_includes(output, job, output)
+        assert_match(%r{\Aplan -namespace=default \S+/example\.hcl\n\z}, File.read("#{root}/commands"), output)
         if exit_code < 2
           assert(status.success?, output)
           assert_includes(output, "Scheduler dry-run: accepted")
@@ -87,6 +91,22 @@ class UploadPlanTest < Minitest::Test
           assert_includes(output, "Error determining plan results")
         end
       end
+
+      FileUtils.mkdir_p("#{root}/nomad/jobs/spleencheese")
+      File.write("#{root}/nomad/jobs/spleencheese/myanonamouse-maintenance.hcl", 'job "myanonamouse-maintenance" {}')
+      File.write("#{root}/commands", "")
+      output, status = Open3.capture2e(
+        { "NOMAD_TEST_EXIT" => "1" },
+        "bundle",
+        "exec",
+        "cap",
+        "test",
+        "nomad:spleencheese:myanonamouse-maintenance:upload_plan",
+        chdir: root,
+      )
+
+      assert(status.success?, output)
+      assert_match(%r{\Aplan -namespace=spleencheese \S+/spleencheese/myanonamouse-maintenance\.hcl\n\z}, File.read("#{root}/commands"), output)
 
       [0, 1, 2].each do |exit_code|
         File.write("#{root}/commands", "")
